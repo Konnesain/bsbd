@@ -18,14 +18,11 @@ END $$;
 
 ROLLBACK;
 
--- =============================================================================
--- Кейс 2. Попытка получить детали через SECURITY BARRIER VIEW — только агрегаты
--- =============================================================================
+-- 2 попытка получения деталей через SECURITY BARRIER VIEW
 BEGIN;
 SET SESSION AUTHORIZATION reader_user;
 SET ROLE app_reader_s1;
 
--- 2 попытка получения деталей через SECURITY BARRIER VIEW
 DO $$
 BEGIN
     PERFORM count(*) FROM app.tickets_statistics WHERE seat_number = 5;
