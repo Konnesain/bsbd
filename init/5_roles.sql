@@ -47,8 +47,8 @@ GRANT USAGE ON ALL SEQUENCES IN SCHEMA ref TO app_reader_s1, app_reader_s2;
 
 GRANT USAGE ON SCHEMA app TO app_writer_s1, app_writer_s2;
 GRANT USAGE ON SCHEMA ref TO app_writer_s1, app_writer_s2;
-GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA app TO app_writer_s1, app_writer_s2;
-GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA ref TO app_writer_s1, app_writer_s2;
+GRANT ALL ON ALL TABLES IN SCHEMA app TO app_writer_s1, app_writer_s2;
+GRANT ALL ON ALL TABLES IN SCHEMA ref TO app_writer_s1, app_writer_s2;
 GRANT USAGE ON ALL SEQUENCES IN SCHEMA app TO app_writer_s1, app_writer_s2;
 GRANT USAGE ON ALL SEQUENCES IN SCHEMA ref TO app_writer_s1, app_writer_s2;
 
@@ -101,3 +101,8 @@ REVOKE INSERT, UPDATE ON app.tickets FROM app_writer_s1, app_writer_s2;
 
 REVOKE UPDATE ON app.trips FROM app_writer_s1, app_writer_s2;
 GRANT UPDATE (route_id, vehicle_id, departure_time, arrival_time) ON app.trips TO app_writer_s1, app_writer_s2;
+
+-- л4
+
+GRANT SELECT ON audit.row_change_log, audit.row_change_log_archive TO auditor;
+GRANT EXECUTE ON FUNCTION audit.backup_audit_logs(INT) TO app_owner, auditor, dml_admin;

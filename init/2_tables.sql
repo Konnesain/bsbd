@@ -146,3 +146,30 @@ CREATE TABLE audit.function_calls (
     success         BOOLEAN NOT NULL,
     error_message   TEXT
 );
+
+-- л4
+
+CREATE TABLE audit.row_change_log (
+    id              BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    schema_name     NAME    NOT NULL,
+    table_name      NAME    NOT NULL,
+    operation       VARCHAR(10) NOT NULL CHECK (operation IN ('UPDATE', 'DELETE')),
+    changed_by      NAME    NOT NULL DEFAULT session_user,
+    changed_role    NAME    NOT NULL DEFAULT current_role,
+    changed_at      TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+    old_data        JSONB,
+    new_data        JSONB
+);
+
+CREATE TABLE audit.row_change_log_archive (
+    id              BIGINT PRIMARY KEY, -- идентификатор из основной лог-таблицы
+    schema_name     NAME    NOT NULL,
+    table_name      NAME    NOT NULL,
+    operation       VARCHAR(10) NOT NULL CHECK (operation IN ('UPDATE', 'DELETE')),
+    changed_by      NAME    NOT NULL,
+    changed_role    NAME    NOT NULL,
+    changed_at      TIMESTAMPTZ NOT NULL,
+    old_data        JSONB,
+    new_data        JSONB,
+    archived_at     TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp()
+);

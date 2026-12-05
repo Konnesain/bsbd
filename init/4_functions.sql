@@ -79,10 +79,6 @@ BEGIN
             p_trip_id, v_trip.status;
     END IF;
 
-    -- Изоляция по филиалам: функция проверяет филиал сама, потому что её владелец
-    -- app_owner имеет BYPASSRLS и RLS внутри SECURITY DEFINER-функции не
-    -- действует. Если филиал субъекта не определён (нет GUC app.branch_id
-    -- и нет записи роли в app.role_branches) — операция запрещается.
     IF v_trip.branch_id IS DISTINCT FROM app.current_branch_id() THEN
         RAISE EXCEPTION 'Межфилиальная операция запрещена: рейс % принадлежит филиалу %, филиал субъекта %',
             p_trip_id, v_trip.branch_id,
@@ -163,8 +159,6 @@ BEGIN
         RAISE EXCEPTION 'Билет с id=% не найден', p_ticket_id;
     END IF;
 
-    -- изоляция по филиалам: RLS внутри SECURITY DEFINER не действует (у владельца
-    -- app_owner BYPASSRLS), поэтому филиал проверяется явно, fail-closed
     IF v_ticket.branch_id IS DISTINCT FROM app.current_branch_id() THEN
         RAISE EXCEPTION 'Межфилиальная операция запрещена: билет % принадлежит филиалу %, филиал субъекта %',
             p_ticket_id, v_ticket.branch_id,
@@ -241,8 +235,6 @@ BEGIN
         RAISE EXCEPTION 'Рейс с id=% не найден', p_trip_id;
     END IF;
 
-    -- изоляция по филиалам: RLS внутри SECURITY DEFINER не действует (у владельца
-    -- app_owner BYPASSRLS), поэтому филиал проверяется явно, fail-closed
     IF v_trip.branch_id IS DISTINCT FROM app.current_branch_id() THEN
         RAISE EXCEPTION 'Межфилиальная операция запрещена: рейс % принадлежит филиалу %, филиал субъекта %',
             p_trip_id, v_trip.branch_id,
@@ -275,5 +267,37 @@ EXCEPTION WHEN OTHERS THEN
         'app.update_trip_status', session_user, v_params, FALSE, SQLERRM
     );
     RAISE;
+END;
+$$;
+
+-- л4
+
+CREATE OR REPLACE FUNCTION audit.backup_audit_logs(days_interval INT)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, audit
+AS $$
+DECLARE
+    v_moved BIGINT;
+BEGIN
+    IF days_interval IS NULL OR days_interval < 0 THEN
+        RAISE EXCEPTION 'days_interval должен быть неотрицательным целым числом, получено %',
+            days_interval;
+    END IF;
+
+    WITH moved AS (
+        DELETE FROM audit.row_change_log rcl
+        WHERE rcl.changed_at < now() - make_interval(days => days_interval)
+        RETURNING rcl.id, rcl.schema_name, rcl.table_name, rcl.operation,
+                  rcl.changed_by, rcl.changed_role, rcl.changed_at,
+                  rcl.old_data, rcl.new_data
+    )
+    INSERT INTO audit.row_change_log_archive
+        (id, schema_name, table_name, operation, changed_by, changed_role,
+        changed_at, old_data, new_data)
+    SELECT id, schema_name, table_name, operation, changed_by, changed_role,
+           changed_at, old_data, new_data
+    FROM moved;
 END;
 $$;
