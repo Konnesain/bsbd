@@ -1,5 +1,4 @@
 -- create roles and users
--- Филиальные роли: отдельная пара «читатель/писатель» на каждый из 2 филиалов
 CREATE ROLE app_reader_s1 NOLOGIN;
 CREATE ROLE app_reader_s2 NOLOGIN;
 CREATE ROLE app_writer_s1 NOLOGIN;
@@ -79,6 +78,12 @@ ALTER SCHEMA app OWNER TO app_owner;
 ALTER SCHEMA ref OWNER TO app_owner;
 ALTER SCHEMA stg OWNER TO app_owner;
 
+-- security admin
+GRANT USAGE ON SCHEMA app, ref, stg, audit TO security_admin;
+ALTER ROLE security_admin WITH CREATEROLE;
+GRANT SELECT ON pg_roles TO security_admin;
+GRANT SELECT ON pg_auth_members TO security_admin;
+
 -- permissions on functions
 REVOKE ALL ON FUNCTION audit.log_function_call(TEXT, NAME, JSONB, BOOLEAN, TEXT) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION audit.log_function_call(TEXT, NAME, JSONB, BOOLEAN, TEXT) TO app_owner;
@@ -105,4 +110,19 @@ GRANT UPDATE (route_id, vehicle_id, departure_time, arrival_time) ON app.trips T
 -- л4
 
 GRANT SELECT ON audit.row_change_log, audit.row_change_log_archive TO auditor;
-GRANT EXECUTE ON FUNCTION audit.backup_audit_logs(INT) TO app_owner, auditor, dml_admin;
+GRANT EXECUTE ON FUNCTION audit.backup_audit_logs(INT) TO app_owner, auditor;
+
+-- ргз
+
+REVOKE ALL ON app.temp_privilege_rules FROM app_writer_s1, app_writer_s2, dml_admin;
+
+GRANT SELECT ON audit.temp_access_log TO auditor;
+
+REVOKE ALL ON FUNCTION audit.log_temp_access(NAME, TEXT, INTEGER, TIMESTAMPTZ, TIMESTAMPTZ, BOOLEAN, TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION audit.log_temp_access(NAME, TEXT, INTEGER, TIMESTAMPTZ, TIMESTAMPTZ, BOOLEAN, TEXT) TO app_owner;
+
+ALTER FUNCTION app.request_temp_privilege(TEXT, INTEGER) OWNER TO app_owner;
+ALTER FUNCTION app.has_temp_privilege(TEXT) OWNER TO app_owner;
+
+GRANT EXECUTE ON FUNCTION app.has_temp_privilege(TEXT) TO PUBLIC;
+GRANT EXECUTE ON FUNCTION app.request_temp_privilege(TEXT, INTEGER) TO app_writer_s1, app_writer_s2;

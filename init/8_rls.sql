@@ -116,3 +116,21 @@ CREATE POLICY p_tickets ON app.tickets
 
 REVOKE ALL ON app.role_branches
     FROM PUBLIC, app_reader_s1, app_reader_s2, app_writer_s1, app_writer_s2;
+
+-- ргз
+
+CREATE POLICY p_passengers_delete ON app.passengers
+    FOR DELETE
+    USING     (app.has_temp_privilege('DELETE'));
+
+CREATE POLICY p_vehicles_delete ON app.vehicles
+    FOR DELETE
+    USING     (app.has_temp_privilege('DELETE'));
+
+CREATE POLICY p_trips_delete ON app.trips
+    FOR DELETE
+    USING     (app.has_temp_privilege('DELETE'));
+
+CREATE POLICY p_tickets_delete ON app.tickets
+    FOR DELETE
+    USING     (app.has_temp_privilege('DELETE'));

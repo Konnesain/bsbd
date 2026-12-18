@@ -301,3 +301,116 @@ BEGIN
     FROM moved;
 END;
 $$;
+
+-- ргз
+
+CREATE OR REPLACE FUNCTION audit.log_temp_access(
+    p_caller_role   NAME,
+    p_operation     TEXT,
+    p_duration_min  INTEGER,
+    p_request_time  TIMESTAMPTZ,
+    p_expires_at    TIMESTAMPTZ,
+    p_success       BOOLEAN,
+    p_error_message TEXT DEFAULT NULL
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, audit
+AS $$
+DECLARE
+    v_conn        TEXT;
+    v_sql         TEXT;
+BEGIN
+
+    v_conn := format('dbname=%s user=postgres connect_timeout=5', current_database());
+    v_sql := format(
+        'INSERT INTO audit.temp_access_log '
+        '(caller_role, operation, duration_min, request_time, expires_at, success, error_message) '
+        'VALUES (%L, %L, %L::integer, %L::timestamptz, %L::timestamptz, %L::boolean, %L)',
+        p_caller_role,
+        p_operation,
+        p_duration_min,
+        p_request_time,
+        p_expires_at,
+        p_success,
+        p_error_message
+    );
+    PERFORM audit.dblink_exec(v_conn, v_sql);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION app.request_temp_privilege(operation_name TEXT, duration_min INT)
+RETURNS TIMESTAMPTZ
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, app, audit
+AS $$
+DECLARE
+    v_role TEXT := current_setting('role', true)::NAME;
+    v_allowed BOOLEAN;
+    v_request_time TIMESTAMPTZ := now();
+    v_expires TIMESTAMPTZ;
+BEGIN
+    IF operation_name IS NULL OR btrim(operation_name) = '' THEN
+        RAISE EXCEPTION 'Не указана чувствительная операция';
+    END IF;
+    operation_name := btrim(operation_name);
+
+    IF duration_min IS NULL OR duration_min <= 0 OR duration_min > 60 THEN
+        RAISE EXCEPTION 'Срок привилегии должен быть в диапазоне от 1 до 60 минут, получено %', duration_min;
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1 
+        FROM app.temp_privilege_rules r 
+        WHERE r.role_name = v_role AND r.operation = operation_name AND r.allowed = TRUE
+    ) THEN
+        RAISE EXCEPTION 'Операция "%" не разрешена для роли "%"', operation_name, v_role;
+    END IF;
+
+    v_expires := now() + make_interval(mins => duration_min);
+
+    PERFORM audit.log_temp_access(
+        v_role, operation_name, duration_min,
+        v_request_time, v_expires, TRUE, NULL
+    );
+
+    PERFORM set_config('app.temp_privilege_until', v_expires::TEXT, false);
+    PERFORM set_config('app.temp_privilege_operation', operation_name, false);
+
+    RETURN v_expires;
+EXCEPTION WHEN OTHERS THEN
+    PERFORM audit.log_temp_access(
+        v_role, operation_name, duration_min,
+        v_request_time, NULL, FALSE, SQLERRM
+    );
+    RAISE;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION app.has_temp_privilege(p_operation TEXT)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, app
+AS $$
+DECLARE
+    v_until     TIMESTAMPTZ := current_setting('app.temp_privilege_until', true)::TIMESTAMPTZ;
+    v_operation TEXT := current_setting('app.temp_privilege_operation', true);
+BEGIN
+    IF p_operation IS NULL OR btrim(p_operation) = '' THEN
+        RAISE EXCEPTION 'Не указана чувствительная операция';
+    END IF;
+
+    IF v_operation IS NULL OR v_operation <> p_operation THEN
+        RAISE EXCEPTION 'Временная привилегия для операции % не выдана', p_operation;
+    END IF;
+
+    IF v_until <= now() THEN
+        RAISE EXCEPTION 'Временная привилегия для операции % истекла', p_operation;
+    END IF;
+
+    RETURN TRUE;
+END;
+$$;

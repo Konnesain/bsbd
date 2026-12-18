@@ -68,7 +68,7 @@ CREATE TABLE stg.passengers_import (
 -- пассажиры
 CREATE TABLE app.passengers (
     id              INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    branch_id      INTEGER NOT NULL REFERENCES ref.branches(id) ON DELETE RESTRICT,
+    branch_id       INTEGER NOT NULL REFERENCES ref.branches(id) ON DELETE RESTRICT,
     surname         VARCHAR(50) NOT NULL,
     name            VARCHAR(50) NOT NULL,
     patronymic      VARCHAR(50),
@@ -82,7 +82,7 @@ CREATE INDEX idx_passengers_branch_surname ON app.passengers (branch_id, surname
 -- транспорт
 CREATE TABLE app.vehicles (
     id                  INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    branch_id          INTEGER NOT NULL REFERENCES ref.branches(id) ON DELETE RESTRICT,
+    branch_id           INTEGER NOT NULL REFERENCES ref.branches(id) ON DELETE RESTRICT,
     plate_number        VARCHAR(15) NOT NULL UNIQUE,
     model               VARCHAR(100) NOT NULL,
     capacity            INTEGER NOT NULL CHECK (capacity > 0),
@@ -93,7 +93,7 @@ CREATE INDEX idx_vehicles_branch_plate ON app.vehicles (branch_id, plate_number)
 -- рейсы
 CREATE TABLE app.trips (
     id              INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    branch_id      INTEGER NOT NULL REFERENCES ref.branches(id) ON DELETE RESTRICT,
+    branch_id       INTEGER NOT NULL REFERENCES ref.branches(id) ON DELETE RESTRICT,
     route_id        INTEGER NOT NULL REFERENCES ref.routes(id),
     vehicle_id      INTEGER NOT NULL REFERENCES app.vehicles(id),
     departure_time  TIMESTAMPTZ NOT NULL,
@@ -112,7 +112,7 @@ CREATE INDEX idx_trips_branch_status ON app.trips (branch_id, status);
 -- билеты
 CREATE TABLE app.tickets (
     id              INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    branch_id      INTEGER NOT NULL REFERENCES ref.branches(id) ON DELETE RESTRICT,
+    branch_id       INTEGER NOT NULL REFERENCES ref.branches(id) ON DELETE RESTRICT,
     trip_id         INTEGER NOT NULL REFERENCES app.trips(id),
     passenger_id    INTEGER NOT NULL REFERENCES app.passengers(id),
     seat_number     INTEGER NOT NULL CHECK (seat_number > 0),
@@ -130,7 +130,7 @@ CREATE INDEX idx_tickets_branch_status ON app.tickets (branch_id, status);
 
 -- лог входа
 CREATE TABLE audit.login_log (
-    id              INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    id              BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     login_time      TIMESTAMPTZ DEFAULT NOW(),
     username        VARCHAR(100) NOT NULL,
     client_ip       INET
@@ -139,7 +139,7 @@ CREATE TABLE audit.login_log (
 -- лог функций
 CREATE TABLE audit.function_calls (
     id              BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    call_time       TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+    call_time       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     function_name   TEXT NOT NULL,
     caller_role     NAME NOT NULL,
     input_params    JSONB,
@@ -156,7 +156,7 @@ CREATE TABLE audit.row_change_log (
     operation       VARCHAR(10) NOT NULL CHECK (operation IN ('UPDATE', 'DELETE')),
     changed_by      NAME    NOT NULL DEFAULT session_user,
     changed_role    NAME    NOT NULL DEFAULT current_role,
-    changed_at      TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+    changed_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     old_data        JSONB,
     new_data        JSONB
 );
@@ -171,5 +171,25 @@ CREATE TABLE audit.row_change_log_archive (
     changed_at      TIMESTAMPTZ NOT NULL,
     old_data        JSONB,
     new_data        JSONB,
-    archived_at     TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp()
+    archived_at     TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- ргз
+
+CREATE TABLE audit.temp_access_log (
+    id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    request_time  TIMESTAMPTZ NOT NULL,
+    caller_role   NAME        NOT NULL,
+    operation     TEXT,
+    duration_min  INTEGER,
+    expires_at    TIMESTAMPTZ,
+    success       BOOLEAN NOT NULL,
+    error_message TEXT
+);
+
+CREATE TABLE app.temp_privilege_rules (
+    role_name  NAME    NOT NULL,
+    operation  TEXT    NOT NULL,
+    allowed    BOOLEAN NOT NULL,
+    PRIMARY KEY (role_name, operation)
 );
