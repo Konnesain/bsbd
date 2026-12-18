@@ -119,18 +119,18 @@ REVOKE ALL ON app.role_branches
 
 -- ргз
 
-CREATE POLICY p_passengers_delete ON app.passengers
+CREATE POLICY p_passengers_delete ON app.passengers AS RESTRICTIVE
     FOR DELETE
     USING     (app.has_temp_privilege('DELETE'));
 
-CREATE POLICY p_vehicles_delete ON app.vehicles
+CREATE POLICY p_vehicles_delete ON app.vehicles AS RESTRICTIVE
     FOR DELETE
     USING     (app.has_temp_privilege('DELETE'));
 
-CREATE POLICY p_trips_delete ON app.trips
+CREATE POLICY p_trips_delete ON app.trips AS RESTRICTIVE
     FOR DELETE
     USING     (app.has_temp_privilege('DELETE'));
 
-CREATE POLICY p_tickets_delete ON app.tickets
+CREATE POLICY p_tickets_delete ON app.tickets AS RESTRICTIVE
     FOR DELETE
     USING     (app.has_temp_privilege('DELETE'));
